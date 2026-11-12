@@ -42,13 +42,14 @@ export function playBase64(base64: string, mimeType: string): PlaybackHandle {
   const mime = mimeType || 'audio/wav';
   if (Platform.OS === 'web') {
     const AudioCtor = (globalThis as unknown as { Audio?: new (src: string) => HTMLAudioElement }).Audio;
-    if (!AudioCtor) return { stop: () => {}, done: Promise.resolve() };
+    if (!AudioCtor) throw new Error('Audio playback is unavailable in this browser.');
     const el = new AudioCtor(`data:${mime};base64,${base64}`);
     let resolveFn: () => void = () => {};
-    const done = new Promise<void>((r) => (resolveFn = r));
+    let rejectFn: (error: Error) => void = () => {};
+    const done = new Promise<void>((r, reject) => { resolveFn = r; rejectFn = reject; });
     el.onended = () => resolveFn();
-    el.onerror = () => resolveFn();
-    el.play().catch(() => resolveFn());
+    el.onerror = () => rejectFn(new Error('Could not play the voice reply. Please try again.'));
+    el.play().catch(() => rejectFn(new Error('Voice playback was blocked. Tap Talk to enable audio.')));
     return {
       stop: () => {
         el.pause();
@@ -61,12 +62,15 @@ export function playBase64(base64: string, mimeType: string): PlaybackHandle {
   let player: AudioPlayer | null = null;
   let finished = false;
   let resolveFn: () => void = () => {};
-  const done = new Promise<void>((r) => (resolveFn = r));
+  let rejectFn: (error: Error) => void = () => {};
+  const done = new Promise<void>((r, reject) => { resolveFn = r; rejectFn = reject; });
+  let cachedFile: File | null = null;
   const finish = () => {
     if (finished) return;
     finished = true;
     try {
       player?.remove();
+      cachedFile?.delete();
     } catch {}
     resolveFn();
   };
@@ -74,6 +78,7 @@ export function playBase64(base64: string, mimeType: string): PlaybackHandle {
     try {
       const ext = mime.includes('mpeg') || mime.includes('mp3') ? 'mp3' : 'wav';
       const file = new File(Paths.cache, `stride-reply-${Date.now()}.${ext}`);
+      cachedFile = file;
       await file.write(base64, { encoding: 'base64' });
       if (finished) return;
       player = createAudioPlayer({ uri: file.uri });
@@ -82,6 +87,7 @@ export function playBase64(base64: string, mimeType: string): PlaybackHandle {
       });
       player.play();
     } catch {
+      rejectFn(new Error('Could not play the voice reply. Please try again.'));
       finish();
     }
   })();

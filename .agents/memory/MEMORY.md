@@ -1,0 +1,2 @@
+- [ElevenLabs permissions](voice-provider.md) — voice-list access can be denied even when speech and transcription work.
+- [Expo dependency safety](expo-dependency-safety.md) — recommended fresh SDK patches may be blocked by the package safety waiting period.

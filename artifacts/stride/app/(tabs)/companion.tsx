@@ -110,6 +110,7 @@ export default function CompanionScreen() {
 
       <View style={{ gap: 10, paddingHorizontal: 4 }}>
         <Notice icon="cpu">The voice is AI-generated speech from ElevenLabs. It is not a real person, and it needs internet.</Notice>
+        <Notice icon="shield">When you talk, your recording is sent to ElevenLabs for transcription. Conversation text is sent to an AI service to compose a reply, then ElevenLabs speaks it. Summaries and transcripts are saved on this device.</Notice>
         <Notice icon="mic">The mic only records after you tap talk, and stops when you tap again. It never listens in the background.</Notice>
         <Notice icon="map-pin">Distance uses GPS only while the app is open on screen. Sessions stay on this phone.</Notice>
       </View>

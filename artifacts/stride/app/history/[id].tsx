@@ -29,8 +29,12 @@ export default function SessionDetail() {
 
   const confirmDelete = () => {
     const run = async () => {
-      await deleteSession(s.id);
-      router.back();
+      try {
+        await deleteSession(s.id);
+        router.back();
+      } catch {
+        Alert.alert('Could not delete session', 'Your session is still saved. Please try again.');
+      }
     };
     if (Platform.OS === 'web') {
       if ((globalThis as unknown as { confirm: (m: string) => boolean }).confirm('Delete this session?')) run();

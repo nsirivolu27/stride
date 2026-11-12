@@ -185,8 +185,16 @@ export default function SessionScreen() {
         });
         if (finishedRef.current) return;
         lastRequestRef.current = null;
+        if (reply.userTranscript && req.audio) {
+          linesRef.current = linesRef.current.map((line, index, all) =>
+            index === all.length - 1 && line.role === 'user'
+              ? { ...line, content: reply.userTranscript! }
+              : line,
+          );
+          setLines(linesRef.current);
+        }
         if (reply.transcript) pushLine({ role: 'assistant', content: reply.transcript });
-        if (!mutedRef.current && reply.audio) {
+        if (!mutedRef.current && !pausedRef.current && reply.audio) {
           setVoice('speaking');
           const h = playBase64(reply.audio, reply.mimeType);
           playbackRef.current = h;
@@ -200,7 +208,7 @@ export default function SessionScreen() {
           setLines(linesRef.current);
         }
         const msg = e instanceof Error ? e.message : 'Request failed';
-        setError(/network|fetch/i.test(msg) ? 'No connection. Your companion needs internet.' : 'Your companion missed that.');
+        setError(/network|fetch/i.test(msg) ? 'No connection. Your companion needs internet.' : msg.replace(/^HTTP \d+[^:]*:\s*/, '').slice(0, 230));
       } finally {
         busyRef.current = false;
         if (!finishedRef.current) setVoice('idle');
@@ -274,6 +282,7 @@ export default function SessionScreen() {
       // don't fire coaching immediately on resume
       nextCoachRef.current = Math.max(nextCoachRef.current, currentElapsed() + 60);
     } else {
+      stopPlayback();
       if (segmentStartRef.current) activeMsRef.current += Date.now() - segmentStartRef.current;
       segmentStartRef.current = null;
       pausedRef.current = true;
@@ -295,9 +304,11 @@ export default function SessionScreen() {
       if (voice === 'speaking') stopPlayback();
       else return;
     }
+    busyRef.current = true;
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
+        busyRef.current = false;
         setMicDenied(true);
         setTyping(true);
         return;
@@ -307,6 +318,7 @@ export default function SessionScreen() {
       recorder.record();
       setVoice('recording');
     } catch {
+      busyRef.current = false;
       setMicDenied(true);
       setTyping(true);
       setError('Microphone unavailable here. You can type instead.');
@@ -321,8 +333,10 @@ export default function SessionScreen() {
       setVoice('idle');
       if (!uri) throw new Error('no recording');
       const { base64, format } = await uriToBase64(uri);
+      busyRef.current = false;
       await send({ audio: base64, format, userLine: '(spoken message)' });
     } catch {
+      busyRef.current = false;
       setVoice('idle');
       setError('Could not capture that. Try again.');
     }
@@ -356,7 +370,8 @@ export default function SessionScreen() {
     } catch {}
     const id = makeId();
     if (total > 0) {
-      await saveSession({
+      try {
+        await saveSession({
         id,
         mode,
         personality,
@@ -366,8 +381,12 @@ export default function SessionScreen() {
         distanceMeters: distanceKnown ? Math.round(distanceRef.current) : null,
         gpsStatus: gps === 'tracking' ? 'tracked' : gps === 'denied' ? 'denied' : 'unavailable',
         conversation: linesRef.current,
-      });
-      router.replace({ pathname: '/history/[id]', params: { id } });
+        });
+        router.replace({ pathname: '/history/[id]', params: { id } });
+      } catch {
+        finishedRef.current = false;
+        setError('Your session could not be saved. Please tap Finish to try again.');
+      }
     } else {
       router.back();
     }

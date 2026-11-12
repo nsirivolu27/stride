@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Units } from '@/lib/format';
 
@@ -60,6 +61,8 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [history, setHistory] = useState<SavedSession[]>([]);
+  const historyRef = useRef<SavedSession[]>([]);
+  const storageLoadedRef = useRef(false);
 
   useEffect(() => {
     (async () => {
@@ -69,9 +72,15 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem(HISTORY_KEY),
         ]);
         if (s) setSettings({ ...defaultSettings, ...JSON.parse(s) });
-        if (h) setHistory(JSON.parse(h));
+        if (h) {
+          const saved = JSON.parse(h);
+          if (!Array.isArray(saved)) throw new Error('Invalid history');
+          historyRef.current = saved;
+          setHistory(saved);
+        }
+        storageLoadedRef.current = true;
       } catch {
-        // corrupted storage — start fresh rather than crash
+        Alert.alert('Storage unavailable', 'Your saved data could not be loaded. Try reopening the app before saving new sessions.');
       } finally {
         setReady(true);
       }
@@ -81,27 +90,27 @@ export function StrideProvider({ children }: { children: React.ReactNode }) {
   const updateSettings = useCallback((patch: Partial<Settings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
-      AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(next)).catch(() => {
+        Alert.alert('Settings not saved', 'Your changes apply for now, but could not be saved on this device.');
+      });
       return next;
     });
   }, []);
 
   const saveSession = useCallback(async (s: SavedSession) => {
-    let next: SavedSession[] = [];
-    setHistory((prev) => {
-      next = [s, ...prev.filter((p) => p.id !== s.id)];
-      return next;
-    });
+    if (!storageLoadedRef.current) throw new Error('Saved history could not be loaded safely');
+    const next = [s, ...historyRef.current.filter((p) => p.id !== s.id)];
     await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+    historyRef.current = next;
+    setHistory(next);
   }, []);
 
   const deleteSession = useCallback(async (id: string) => {
-    let next: SavedSession[] = [];
-    setHistory((prev) => {
-      next = prev.filter((p) => p.id !== id);
-      return next;
-    });
+    if (!storageLoadedRef.current) throw new Error('Saved history could not be loaded safely');
+    const next = historyRef.current.filter((p) => p.id !== id);
     await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+    historyRef.current = next;
+    setHistory(next);
   }, []);
 
   const value = useMemo(

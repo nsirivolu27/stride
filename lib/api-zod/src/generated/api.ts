@@ -30,8 +30,9 @@ export const CompanionVoiceBody = zod.object({
 })
 
 export const CompanionVoiceResponse = zod.object({
+  "userTranscript": zod.string().optional(),
   "transcript": zod.string(),
-  "audio": zod.string().describe('Base64 encoded WAV audio'),
+  "audio": zod.string().describe('Base64 encoded ElevenLabs speech audio'),
   "mimeType": zod.string()
 })
 

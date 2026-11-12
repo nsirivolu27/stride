@@ -7,8 +7,9 @@
  */
 
 export interface CompanionVoiceReply {
+  userTranscript?: string;
   transcript: string;
-  /** Base64 encoded WAV audio */
+  /** Base64 encoded ElevenLabs speech audio */
   audio: string;
   mimeType: string;
 }

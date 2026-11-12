@@ -84,11 +84,13 @@ components:
       type: object
       required: [transcript, audio, mimeType]
       properties:
+        userTranscript:
+          type: string
         transcript:
           type: string
         audio:
           type: string
-          description: Base64 encoded WAV audio
+          description: Base64 encoded ElevenLabs speech audio
         mimeType:
           type: string
     HealthStatus:
