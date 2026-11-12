@@ -6,13 +6,13 @@ personalities, activity controls, foreground GPS, tap-to-talk, and local history
 
 ## API address
 
-The current `artifacts/stride/app/_layout.tsx` calls:
+The original `artifacts/stride/app/_layout.tsx` called:
 
 ```ts
 setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
 ```
 
-For a separately hosted backend, make this small change **in Replit**:
+The Replit frontend now supports a separately hosted backend with this configuration:
 
 ```ts
 const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL
@@ -25,6 +25,9 @@ Set `EXPO_PUBLIC_API_BASE_URL` to the backend origin, such as
 `/api/companion/voice` itself. Restart Expo after changing public variables.
 This is a public address only; never put provider keys in Expo configuration.
 Leaving it unset preserves the current Replit setup.
+
+The optional public setting is documented in `artifacts/stride/.env.example`.
+No external backend URL is selected by default; the managed Replit backend remains in use.
 
 For a web preview hosted on HTTPS, use an HTTPS backend that is reachable from
 the browser. The backend is currently local; hosting or a private development

@@ -17,7 +17,10 @@ import { setBaseUrl } from '@workspace/api-client-react';
 import { StrideProvider } from '@/context/StrideContext';
 import colors from '@/constants/colors';
 
-setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
+const apiBaseUrl =
+  process.env.EXPO_PUBLIC_API_BASE_URL ||
+  (process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "");
+setBaseUrl(apiBaseUrl);
 
 SplashScreen.preventAutoHideAsync();
 
