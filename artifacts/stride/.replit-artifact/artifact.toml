@@ -1,0 +1,24 @@
+kind = "mobile"
+previewPath = "/"
+title = "Stride — Your running companion"
+description = "A personal running and walking companion with spoken conversation, encouraging coaching, live activity tracking, and locally saved session history."
+version = "1.0.0"
+id = "artifacts/stride"
+router = "expo-domain"
+
+[[services]]
+name = "expo"
+ensurePreviewReachable = "/status"
+paths = [ "/" ]
+localPort = 21014
+
+[services.development]
+run = "pnpm --filter @workspace/stride run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/stride", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/stride", "run", "serve" ]
+
+[services.env]
+PORT = "21014"
+BASE_PATH = "/"

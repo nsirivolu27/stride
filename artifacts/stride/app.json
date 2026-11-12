@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Stride — Your running companion",
+    "slug": "stride",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "stride",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {},
+    "web": {
+      "favicon": "./assets/images/icon.png",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Stride uses your location while the app is open to measure distance and pace."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Stride records your voice only when you tap talk, so your companion can reply."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
