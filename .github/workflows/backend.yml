@@ -1,0 +1,20 @@
+name: Backend
+on:
+  push:
+  pull_request:
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm --filter workspace --filter @workspace/api-server... install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm run typecheck:backend
+      - run: pnpm run build:backend

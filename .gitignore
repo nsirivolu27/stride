@@ -54,3 +54,12 @@ Thumbs.db
 .cache/
 .local/
 /generated-artifacts/
+
+# Local credentials and private activity data
+.env
+.env.*
+!.env.example
+recordings/
+exports/
+*.log
+graphify-out/
