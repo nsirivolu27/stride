@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Api
  * API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 export type CompanionVoiceRequestFormat = typeof CompanionVoiceRequestFormat[keyof typeof CompanionVoiceRequestFormat];
 
@@ -45,6 +45,112 @@ export type CompanionVoiceRequestHistoryItem = {
   content: string;
 };
 
+export type ActivityUnits = typeof ActivityUnits[keyof typeof ActivityUnits];
+
+
+export const ActivityUnits = {
+  km: 'km',
+  mi: 'mi',
+} as const;
+
+export type ActivityState = typeof ActivityState[keyof typeof ActivityState];
+
+
+export const ActivityState = {
+  active: 'active',
+  paused: 'paused',
+  finished: 'finished',
+} as const;
+
+export interface TrackPoint {
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  latitude: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  longitude: number;
+  /**
+     * Unix time in milliseconds, not local wall-clock time.
+     * @minimum 0
+     * @maximum 8640000000000000
+     */
+  timestampMs: number;
+  /**
+     * Reported horizontal accuracy in meters. Missing or null accuracy is treated as unreliable.
+     * @minimum 0
+     * @nullable
+     */
+  accuracyMeters?: number | null;
+}
+
+export interface ActiveSegment {
+  /**
+     * Unix time in milliseconds, not local wall-clock time.
+     * @minimum 0
+     * @maximum 8640000000000000
+     */
+  startedAtMs: number;
+  /**
+     * Unix time in milliseconds, not local wall-clock time.
+     * @minimum 0
+     * @maximum 8640000000000000
+     */
+  endedAtMs: number;
+  /** @maxItems 20000 */
+  points: TrackPoint[];
+}
+
+export type ActivityGoalKind = typeof ActivityGoalKind[keyof typeof ActivityGoalKind];
+
+
+export const ActivityGoalKind = {
+  distance: 'distance',
+  duration: 'duration',
+} as const;
+
+export interface ActivityGoal {
+  kind: ActivityGoalKind;
+  /**
+     * Meters for distance goals, active seconds for duration goals; independent of display units.
+     * @minimum 1
+     * @maximum 1000000
+     */
+  target: number;
+}
+
+export interface ActivityInput {
+  /**
+     * Unix time in milliseconds, not local wall-clock time.
+     * @minimum 0
+     * @maximum 8640000000000000
+     */
+  startedAtMs: number;
+  /**
+     * Unix time in milliseconds, not local wall-clock time.
+     * @minimum 0
+     * @maximum 8640000000000000
+     */
+  endedAtMs: number;
+  state: ActivityState;
+  /**
+     * Ordered non-overlapping active intervals. Start a new interval after every manual resume. At most 20000 fixes in total.
+     * @maxItems 256
+     */
+  segments: ActiveSegment[];
+  units?: ActivityUnits;
+  /**
+     * BCP 47 language tag, e.g. en-GB, es-MX, or hi-IN. Defaults to en.
+     * @maxLength 35
+     * @pattern ^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+     */
+  locale?: string;
+  goal?: ActivityGoal;
+}
+
 export interface CompanionVoiceRequest {
   /** Base64 encoded recording, optional for proactive coaching */
   audio?: string;
@@ -56,6 +162,136 @@ export interface CompanionVoiceRequest {
   distanceMeters: number;
   /** @maxItems 12 */
   history?: CompanionVoiceRequestHistoryItem[];
+  units?: ActivityUnits;
+  /**
+     * BCP 47 language tag, e.g. en-GB, es-MX, or hi-IN. Defaults to en.
+     * @maxLength 35
+     * @pattern ^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+     */
+  locale?: string;
+  /** Optional track for code-calculated metrics and goal-aware coaching. Coordinates are never sent to the language model. Top-level units/locale take precedence. */
+  activity?: ActivityInput;
+}
+
+export type ActivityQualityStatus = typeof ActivityQualityStatus[keyof typeof ActivityQualityStatus];
+
+
+export const ActivityQualityStatus = {
+  good: 'good',
+  limited: 'limited',
+  unavailable: 'unavailable',
+} as const;
+
+export type ActivityQualityWarningsItem = typeof ActivityQualityWarningsItem[keyof typeof ActivityQualityWarningsItem];
+
+
+export const ActivityQualityWarningsItem = {
+  no_gps: 'no_gps',
+  poor_accuracy: 'poor_accuracy',
+  implausible_jump: 'implausible_jump',
+  gps_gap: 'gps_gap',
+  partial_coverage: 'partial_coverage',
+  stale_gps: 'stale_gps',
+} as const;
+
+export interface ActivityQuality {
+  status: ActivityQualityStatus;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  coverageRatio: number;
+  rejectedPoints: number;
+  gapCount: number;
+  warnings: ActivityQualityWarningsItem[];
+}
+
+export interface ActivitySplit {
+  /** @minimum 1 */
+  index: number;
+  complete: boolean;
+  distanceMeters: number;
+  activeSeconds: number;
+  /** @nullable */
+  paceSecondsPerKm: number | null;
+}
+
+export type GoalProgressKind = typeof GoalProgressKind[keyof typeof GoalProgressKind];
+
+
+export const GoalProgressKind = {
+  distance: 'distance',
+  duration: 'duration',
+} as const;
+
+export interface GoalProgress {
+  kind: GoalProgressKind;
+  target: number;
+  completed: number;
+  remaining: number;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  fraction: number;
+  achieved: boolean;
+  /** @nullable */
+  estimatedRemainingSeconds: number | null;
+}
+
+export type ActivityDisplayPaceUnit = typeof ActivityDisplayPaceUnit[keyof typeof ActivityDisplayPaceUnit];
+
+
+export const ActivityDisplayPaceUnit = {
+  'min/km': 'min/km',
+  'min/mi': 'min/mi',
+} as const;
+
+export type ActivityDisplaySpeedUnit = typeof ActivityDisplaySpeedUnit[keyof typeof ActivityDisplaySpeedUnit];
+
+
+export const ActivityDisplaySpeedUnit = {
+  'km/h': 'km/h',
+  mph: 'mph',
+} as const;
+
+export interface ActivityDisplay {
+  /** @nullable */
+  distance: string | null;
+  activeTime: string;
+  /** @nullable */
+  averagePace: string | null;
+  /** @nullable */
+  currentPace: string | null;
+  /** @nullable */
+  averageSpeed: string | null;
+  /** @nullable */
+  currentSpeed: string | null;
+  distanceUnit: ActivityUnits;
+  paceUnit: ActivityDisplayPaceUnit;
+  speedUnit: ActivityDisplaySpeedUnit;
+}
+
+export interface ActivityMetrics {
+  state: ActivityState;
+  units: ActivityUnits;
+  locale: string;
+  distanceMeters: number;
+  elapsedSeconds: number;
+  activeSeconds: number;
+  pausedSeconds: number;
+  /** @nullable */
+  averageSpeedMetersPerSecond: number | null;
+  /** @nullable */
+  averagePaceSecondsPerKm: number | null;
+  /** @nullable */
+  currentSpeedMetersPerSecond: number | null;
+  /** @nullable */
+  currentPaceSecondsPerKm: number | null;
+  quality: ActivityQuality;
+  splits: ActivitySplit[];
+  goal: GoalProgress | null;
+  display: ActivityDisplay;
 }
 
 export interface CompanionVoiceReply {
@@ -64,9 +300,21 @@ export interface CompanionVoiceReply {
   /** Base64 encoded ElevenLabs speech audio */
   audio: string;
   mimeType: string;
+  metrics?: ActivityMetrics;
 }
 
 export interface HealthStatus {
   status: string;
+}
+
+export interface CompanionCapabilities {
+  speechModel: string;
+  languageCodes: string[] | null;
+  languageCoverageKnown: boolean;
+  units: ActivityUnits[];
+}
+
+export interface ApiError {
+  error: string;
 }
 

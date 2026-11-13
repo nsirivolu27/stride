@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Api
  * API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 import * as zod from 'zod';
 
@@ -12,6 +12,43 @@ import * as zod from 'zod';
  * @summary Talk with the running companion or request a spoken coaching update
  */
 export const companionVoiceBodyHistoryMax = 12;
+
+export const companionVoiceBodyLocaleMax = 35;
+
+
+export const companionVoiceBodyLocaleRegExp = new RegExp('^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
+export const companionVoiceBodyActivityStartedAtMsMin = 0;
+export const companionVoiceBodyActivityStartedAtMsMax = 8640000000000000;
+
+export const companionVoiceBodyActivityEndedAtMsMin = 0;
+export const companionVoiceBodyActivityEndedAtMsMax = 8640000000000000;
+
+export const companionVoiceBodyActivitySegmentsItemStartedAtMsMin = 0;
+export const companionVoiceBodyActivitySegmentsItemStartedAtMsMax = 8640000000000000;
+
+export const companionVoiceBodyActivitySegmentsItemEndedAtMsMin = 0;
+export const companionVoiceBodyActivitySegmentsItemEndedAtMsMax = 8640000000000000;
+
+export const companionVoiceBodyActivitySegmentsItemPointsItemLatitudeMin = -90;
+export const companionVoiceBodyActivitySegmentsItemPointsItemLatitudeMax = 90;
+
+export const companionVoiceBodyActivitySegmentsItemPointsItemLongitudeMin = -180;
+export const companionVoiceBodyActivitySegmentsItemPointsItemLongitudeMax = 180;
+
+export const companionVoiceBodyActivitySegmentsItemPointsItemTimestampMsMin = 0;
+export const companionVoiceBodyActivitySegmentsItemPointsItemTimestampMsMax = 8640000000000000;
+
+export const companionVoiceBodyActivitySegmentsItemPointsItemAccuracyMetersMin = 0;
+
+export const companionVoiceBodyActivitySegmentsItemPointsMax = 20000;
+
+export const companionVoiceBodyActivitySegmentsMax = 256;
+
+export const companionVoiceBodyActivityLocaleMax = 35;
+
+
+export const companionVoiceBodyActivityLocaleRegExp = new RegExp('^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
+export const companionVoiceBodyActivityGoalTargetMax = 1000000;
 
 
 
@@ -26,14 +63,93 @@ export const CompanionVoiceBody = zod.object({
   "history": zod.array(zod.object({
   "role": zod.enum(['user', 'assistant']),
   "content": zod.string()
-})).max(companionVoiceBodyHistoryMax).optional()
+})).max(companionVoiceBodyHistoryMax).optional(),
+  "units": zod.enum(['km', 'mi']).optional(),
+  "locale": zod.string().max(companionVoiceBodyLocaleMax).regex(companionVoiceBodyLocaleRegExp).optional().describe('BCP 47 language tag, e.g. en-GB, es-MX, or hi-IN. Defaults to en.'),
+  "activity": zod.object({
+  "startedAtMs": zod.number().int().min(companionVoiceBodyActivityStartedAtMsMin).max(companionVoiceBodyActivityStartedAtMsMax).describe('Unix time in milliseconds, not local wall-clock time.'),
+  "endedAtMs": zod.number().int().min(companionVoiceBodyActivityEndedAtMsMin).max(companionVoiceBodyActivityEndedAtMsMax).describe('Unix time in milliseconds, not local wall-clock time.'),
+  "state": zod.enum(['active', 'paused', 'finished']),
+  "segments": zod.array(zod.object({
+  "startedAtMs": zod.number().int().min(companionVoiceBodyActivitySegmentsItemStartedAtMsMin).max(companionVoiceBodyActivitySegmentsItemStartedAtMsMax).describe('Unix time in milliseconds, not local wall-clock time.'),
+  "endedAtMs": zod.number().int().min(companionVoiceBodyActivitySegmentsItemEndedAtMsMin).max(companionVoiceBodyActivitySegmentsItemEndedAtMsMax).describe('Unix time in milliseconds, not local wall-clock time.'),
+  "points": zod.array(zod.object({
+  "latitude": zod.number().min(companionVoiceBodyActivitySegmentsItemPointsItemLatitudeMin).max(companionVoiceBodyActivitySegmentsItemPointsItemLatitudeMax),
+  "longitude": zod.number().min(companionVoiceBodyActivitySegmentsItemPointsItemLongitudeMin).max(companionVoiceBodyActivitySegmentsItemPointsItemLongitudeMax),
+  "timestampMs": zod.number().int().min(companionVoiceBodyActivitySegmentsItemPointsItemTimestampMsMin).max(companionVoiceBodyActivitySegmentsItemPointsItemTimestampMsMax).describe('Unix time in milliseconds, not local wall-clock time.'),
+  "accuracyMeters": zod.number().min(companionVoiceBodyActivitySegmentsItemPointsItemAccuracyMetersMin).nullish().describe('Reported horizontal accuracy in meters. Missing or null accuracy is treated as unreliable.')
+})).max(companionVoiceBodyActivitySegmentsItemPointsMax)
+})).max(companionVoiceBodyActivitySegmentsMax).describe('Ordered non-overlapping active intervals. Start a new interval after every manual resume. At most 20000 fixes in total.'),
+  "units": zod.enum(['km', 'mi']).optional(),
+  "locale": zod.string().max(companionVoiceBodyActivityLocaleMax).regex(companionVoiceBodyActivityLocaleRegExp).optional().describe('BCP 47 language tag, e.g. en-GB, es-MX, or hi-IN. Defaults to en.'),
+  "goal": zod.object({
+  "kind": zod.enum(['distance', 'duration']),
+  "target": zod.number().min(1).max(companionVoiceBodyActivityGoalTargetMax).describe('Meters for distance goals, active seconds for duration goals; independent of display units.')
+}).optional()
+}).optional().describe('Optional track for code-calculated metrics and goal-aware coaching. Coordinates are never sent to the language model. Top-level units/locale take precedence.')
 })
+
+export const companionVoiceResponseMetricsQualityCoverageRatioMin = 0;
+export const companionVoiceResponseMetricsQualityCoverageRatioMax = 1;
+
+
+export const companionVoiceResponseMetricsGoalOneFractionMin = 0;
+export const companionVoiceResponseMetricsGoalOneFractionMax = 1;
+
+
 
 export const CompanionVoiceResponse = zod.object({
   "userTranscript": zod.string().optional(),
   "transcript": zod.string(),
   "audio": zod.string().describe('Base64 encoded ElevenLabs speech audio'),
-  "mimeType": zod.string()
+  "mimeType": zod.string(),
+  "metrics": zod.object({
+  "state": zod.enum(['active', 'paused', 'finished']),
+  "units": zod.enum(['km', 'mi']),
+  "locale": zod.string(),
+  "distanceMeters": zod.number(),
+  "elapsedSeconds": zod.number(),
+  "activeSeconds": zod.number(),
+  "pausedSeconds": zod.number(),
+  "averageSpeedMetersPerSecond": zod.number().nullable(),
+  "averagePaceSecondsPerKm": zod.number().nullable(),
+  "currentSpeedMetersPerSecond": zod.number().nullable(),
+  "currentPaceSecondsPerKm": zod.number().nullable(),
+  "quality": zod.object({
+  "status": zod.enum(['good', 'limited', 'unavailable']),
+  "coverageRatio": zod.number().min(companionVoiceResponseMetricsQualityCoverageRatioMin).max(companionVoiceResponseMetricsQualityCoverageRatioMax),
+  "rejectedPoints": zod.number().int(),
+  "gapCount": zod.number().int(),
+  "warnings": zod.array(zod.enum(['no_gps', 'poor_accuracy', 'implausible_jump', 'gps_gap', 'partial_coverage', 'stale_gps']))
+}),
+  "splits": zod.array(zod.object({
+  "index": zod.number().int().min(1),
+  "complete": zod.boolean(),
+  "distanceMeters": zod.number(),
+  "activeSeconds": zod.number(),
+  "paceSecondsPerKm": zod.number().nullable()
+})),
+  "goal": zod.union([zod.object({
+  "kind": zod.enum(['distance', 'duration']),
+  "target": zod.number(),
+  "completed": zod.number(),
+  "remaining": zod.number(),
+  "fraction": zod.number().min(companionVoiceResponseMetricsGoalOneFractionMin).max(companionVoiceResponseMetricsGoalOneFractionMax),
+  "achieved": zod.boolean(),
+  "estimatedRemainingSeconds": zod.number().nullable()
+}),zod.null()]),
+  "display": zod.object({
+  "distance": zod.string().nullable(),
+  "activeTime": zod.string(),
+  "averagePace": zod.string().nullable(),
+  "currentPace": zod.string().nullable(),
+  "averageSpeed": zod.string().nullable(),
+  "currentSpeed": zod.string().nullable(),
+  "distanceUnit": zod.enum(['km', 'mi']),
+  "paceUnit": zod.enum(['min/km', 'min/mi']),
+  "speedUnit": zod.enum(['km/h', 'mph'])
+})
+}).optional()
 })
 
 
@@ -43,6 +159,135 @@ export const CompanionVoiceResponse = zod.object({
  */
 export const HealthCheckResponse = zod.object({
   "status": zod.string()
+})
+
+
+/**
+ * @summary Calculate runner metrics from active GPS segments without an AI call or data storage
+ */
+export const activityAnalyzeBodyStartedAtMsMin = 0;
+export const activityAnalyzeBodyStartedAtMsMax = 8640000000000000;
+
+export const activityAnalyzeBodyEndedAtMsMin = 0;
+export const activityAnalyzeBodyEndedAtMsMax = 8640000000000000;
+
+export const activityAnalyzeBodySegmentsItemStartedAtMsMin = 0;
+export const activityAnalyzeBodySegmentsItemStartedAtMsMax = 8640000000000000;
+
+export const activityAnalyzeBodySegmentsItemEndedAtMsMin = 0;
+export const activityAnalyzeBodySegmentsItemEndedAtMsMax = 8640000000000000;
+
+export const activityAnalyzeBodySegmentsItemPointsItemLatitudeMin = -90;
+export const activityAnalyzeBodySegmentsItemPointsItemLatitudeMax = 90;
+
+export const activityAnalyzeBodySegmentsItemPointsItemLongitudeMin = -180;
+export const activityAnalyzeBodySegmentsItemPointsItemLongitudeMax = 180;
+
+export const activityAnalyzeBodySegmentsItemPointsItemTimestampMsMin = 0;
+export const activityAnalyzeBodySegmentsItemPointsItemTimestampMsMax = 8640000000000000;
+
+export const activityAnalyzeBodySegmentsItemPointsItemAccuracyMetersMin = 0;
+
+export const activityAnalyzeBodySegmentsItemPointsMax = 20000;
+
+export const activityAnalyzeBodySegmentsMax = 256;
+
+export const activityAnalyzeBodyLocaleMax = 35;
+
+
+export const activityAnalyzeBodyLocaleRegExp = new RegExp('^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
+export const activityAnalyzeBodyGoalTargetMax = 1000000;
+
+
+
+export const ActivityAnalyzeBody = zod.object({
+  "startedAtMs": zod.number().int().min(activityAnalyzeBodyStartedAtMsMin).max(activityAnalyzeBodyStartedAtMsMax).describe('Unix time in milliseconds, not local wall-clock time.'),
+  "endedAtMs": zod.number().int().min(activityAnalyzeBodyEndedAtMsMin).max(activityAnalyzeBodyEndedAtMsMax).describe('Unix time in milliseconds, not local wall-clock time.'),
+  "state": zod.enum(['active', 'paused', 'finished']),
+  "segments": zod.array(zod.object({
+  "startedAtMs": zod.number().int().min(activityAnalyzeBodySegmentsItemStartedAtMsMin).max(activityAnalyzeBodySegmentsItemStartedAtMsMax).describe('Unix time in milliseconds, not local wall-clock time.'),
+  "endedAtMs": zod.number().int().min(activityAnalyzeBodySegmentsItemEndedAtMsMin).max(activityAnalyzeBodySegmentsItemEndedAtMsMax).describe('Unix time in milliseconds, not local wall-clock time.'),
+  "points": zod.array(zod.object({
+  "latitude": zod.number().min(activityAnalyzeBodySegmentsItemPointsItemLatitudeMin).max(activityAnalyzeBodySegmentsItemPointsItemLatitudeMax),
+  "longitude": zod.number().min(activityAnalyzeBodySegmentsItemPointsItemLongitudeMin).max(activityAnalyzeBodySegmentsItemPointsItemLongitudeMax),
+  "timestampMs": zod.number().int().min(activityAnalyzeBodySegmentsItemPointsItemTimestampMsMin).max(activityAnalyzeBodySegmentsItemPointsItemTimestampMsMax).describe('Unix time in milliseconds, not local wall-clock time.'),
+  "accuracyMeters": zod.number().min(activityAnalyzeBodySegmentsItemPointsItemAccuracyMetersMin).nullish().describe('Reported horizontal accuracy in meters. Missing or null accuracy is treated as unreliable.')
+})).max(activityAnalyzeBodySegmentsItemPointsMax)
+})).max(activityAnalyzeBodySegmentsMax).describe('Ordered non-overlapping active intervals. Start a new interval after every manual resume. At most 20000 fixes in total.'),
+  "units": zod.enum(['km', 'mi']).optional(),
+  "locale": zod.string().max(activityAnalyzeBodyLocaleMax).regex(activityAnalyzeBodyLocaleRegExp).optional().describe('BCP 47 language tag, e.g. en-GB, es-MX, or hi-IN. Defaults to en.'),
+  "goal": zod.object({
+  "kind": zod.enum(['distance', 'duration']),
+  "target": zod.number().min(1).max(activityAnalyzeBodyGoalTargetMax).describe('Meters for distance goals, active seconds for duration goals; independent of display units.')
+}).optional()
+})
+
+export const activityAnalyzeResponseQualityCoverageRatioMin = 0;
+export const activityAnalyzeResponseQualityCoverageRatioMax = 1;
+
+
+export const activityAnalyzeResponseGoalOneFractionMin = 0;
+export const activityAnalyzeResponseGoalOneFractionMax = 1;
+
+
+
+export const ActivityAnalyzeResponse = zod.object({
+  "state": zod.enum(['active', 'paused', 'finished']),
+  "units": zod.enum(['km', 'mi']),
+  "locale": zod.string(),
+  "distanceMeters": zod.number(),
+  "elapsedSeconds": zod.number(),
+  "activeSeconds": zod.number(),
+  "pausedSeconds": zod.number(),
+  "averageSpeedMetersPerSecond": zod.number().nullable(),
+  "averagePaceSecondsPerKm": zod.number().nullable(),
+  "currentSpeedMetersPerSecond": zod.number().nullable(),
+  "currentPaceSecondsPerKm": zod.number().nullable(),
+  "quality": zod.object({
+  "status": zod.enum(['good', 'limited', 'unavailable']),
+  "coverageRatio": zod.number().min(activityAnalyzeResponseQualityCoverageRatioMin).max(activityAnalyzeResponseQualityCoverageRatioMax),
+  "rejectedPoints": zod.number().int(),
+  "gapCount": zod.number().int(),
+  "warnings": zod.array(zod.enum(['no_gps', 'poor_accuracy', 'implausible_jump', 'gps_gap', 'partial_coverage', 'stale_gps']))
+}),
+  "splits": zod.array(zod.object({
+  "index": zod.number().int().min(1),
+  "complete": zod.boolean(),
+  "distanceMeters": zod.number(),
+  "activeSeconds": zod.number(),
+  "paceSecondsPerKm": zod.number().nullable()
+})),
+  "goal": zod.union([zod.object({
+  "kind": zod.enum(['distance', 'duration']),
+  "target": zod.number(),
+  "completed": zod.number(),
+  "remaining": zod.number(),
+  "fraction": zod.number().min(activityAnalyzeResponseGoalOneFractionMin).max(activityAnalyzeResponseGoalOneFractionMax),
+  "achieved": zod.boolean(),
+  "estimatedRemainingSeconds": zod.number().nullable()
+}),zod.null()]),
+  "display": zod.object({
+  "distance": zod.string().nullable(),
+  "activeTime": zod.string(),
+  "averagePace": zod.string().nullable(),
+  "currentPace": zod.string().nullable(),
+  "averageSpeed": zod.string().nullable(),
+  "currentSpeed": zod.string().nullable(),
+  "distanceUnit": zod.enum(['km', 'mi']),
+  "paceUnit": zod.enum(['min/km', 'min/mi']),
+  "speedUnit": zod.enum(['km/h', 'mph'])
+})
+})
+
+
+/**
+ * @summary Get units and known language coverage for the configured speech model
+ */
+export const CompanionCapabilitiesResponse = zod.object({
+  "speechModel": zod.string(),
+  "languageCodes": zod.union([zod.array(zod.string()),zod.null()]),
+  "languageCoverageKnown": zod.boolean(),
+  "units": zod.array(zod.enum(['km', 'mi']))
 })
 
 

@@ -3,16 +3,21 @@
  * Do not edit manually.
  * Api
  * API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 import {
   useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
   MutationFunction,
+  QueryClient,
   QueryFunction,
   QueryKey,
+  UndefinedInitialDataOptions,
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
@@ -20,6 +25,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ActivityInput,
+  ActivityMetrics,
+  ApiError,
+  CompanionCapabilities,
   CompanionVoiceReply,
   CompanionVoiceRequest,
   HealthStatus
@@ -94,7 +103,7 @@ return customFetch<CompanionVoiceReply>(getCompanionVoiceUrl(),
 
 export const getCompanionVoiceMutationKey = () => ['companionVoice'] as const;
 
-export const getCompanionVoiceMutationOptions = <TError = ErrorType<void>,
+export const getCompanionVoiceMutationOptions = <TError = ErrorType<ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof companionVoice>>, TError,CompanionVoiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof companionVoice>>, TError,CompanionVoiceMutationVariables, TContext> => {
 
@@ -123,21 +132,21 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CompanionVoiceMutationResult = NonNullable<Awaited<ReturnType<typeof companionVoice>>>
     export type CompanionVoiceMutationBody = BodyType<CompanionVoiceRequest>
-    export type CompanionVoiceMutationError = ErrorType<void>
+    export type CompanionVoiceMutationError = ErrorType<ApiError>
     export type CompanionVoiceMutationVariables = {data: BodyType<CompanionVoiceRequest>}
 
     /**
  * @summary Talk with the running companion or request a spoken coaching update
  */
-export const useCompanionVoice = <TError = ErrorType<void>,
+export const useCompanionVoice = <TError = ErrorType<ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof companionVoice>>, TError,CompanionVoiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof companionVoice>>,
         TError,
         CompanionVoiceMutationVariables,
         TContext
       > => {
-      return useMutation(getCompanionVoiceMutationOptions(options));
+      return useMutation(getCompanionVoiceMutationOptions(options), queryClient);
     }
 
 export const getHealthCheckUrl = () => {
@@ -174,7 +183,7 @@ export const getHealthCheckQueryKey = () => {
     }
 
 
-export const getHealthCheckQueryOptions = <TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getHealthCheckQueryOptions = <TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -189,25 +198,238 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type HealthCheckQueryResult = NonNullable<Awaited<ReturnType<typeof healthCheck>>>
 export type HealthCheckQueryError = ErrorType<unknown>
 
 
+export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof healthCheck>>,
+          TError,
+          Awaited<ReturnType<typeof healthCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof healthCheck>>,
+          TError,
+          Awaited<ReturnType<typeof healthCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Health check
  */
 
 export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getHealthCheckQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getActivityAnalyzeUrl = () => {
+
+
+
+
+  return `/api/activity/analyze`
+}
+
+/**
+ * @summary Calculate runner metrics from active GPS segments without an AI call or data storage
+ */
+export const activityAnalyze = async (activityInput: ActivityInput, options?: Parameters<typeof customFetch>[1]): Promise<ActivityMetrics> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ActivityMetrics>(getActivityAnalyzeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(activityInput)
+  }
+);}
+
+
+
+
+
+export const getActivityAnalyzeMutationKey = () => ['activityAnalyze'] as const;
+
+export const getActivityAnalyzeMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activityAnalyze>>, TError,ActivityAnalyzeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof activityAnalyze>>, TError,ActivityAnalyzeMutationVariables, TContext> => {
+
+const mutationKey = getActivityAnalyzeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof activityAnalyze>>, ActivityAnalyzeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  activityAnalyze(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActivityAnalyzeMutationResult = NonNullable<Awaited<ReturnType<typeof activityAnalyze>>>
+    export type ActivityAnalyzeMutationBody = BodyType<ActivityInput>
+    export type ActivityAnalyzeMutationError = ErrorType<ApiError>
+    export type ActivityAnalyzeMutationVariables = {data: BodyType<ActivityInput>}
+
+    /**
+ * @summary Calculate runner metrics from active GPS segments without an AI call or data storage
+ */
+export const useActivityAnalyze = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activityAnalyze>>, TError,ActivityAnalyzeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof activityAnalyze>>,
+        TError,
+        ActivityAnalyzeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getActivityAnalyzeMutationOptions(options), queryClient);
+    }
+
+export const getCompanionCapabilitiesUrl = () => {
+
+
+
+
+  return `/api/companion/capabilities`
+}
+
+/**
+ * @summary Get units and known language coverage for the configured speech model
+ */
+export const companionCapabilities = async ( options?: Parameters<typeof customFetch>[1]): Promise<CompanionCapabilities> => {
+
+  return customFetch<CompanionCapabilities>(getCompanionCapabilitiesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompanionCapabilitiesQueryKey = () => {
+    return [
+    `/api/companion/capabilities`
+    ] as const;
+    }
+
+
+export const getCompanionCapabilitiesQueryOptions = <TData = Awaited<ReturnType<typeof companionCapabilities>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof companionCapabilities>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCompanionCapabilitiesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof companionCapabilities>>> = ({ signal }) => companionCapabilities({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof companionCapabilities>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CompanionCapabilitiesQueryResult = NonNullable<Awaited<ReturnType<typeof companionCapabilities>>>
+export type CompanionCapabilitiesQueryError = ErrorType<unknown>
+
+
+export function useCompanionCapabilities<TData = Awaited<ReturnType<typeof companionCapabilities>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof companionCapabilities>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof companionCapabilities>>,
+          TError,
+          Awaited<ReturnType<typeof companionCapabilities>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCompanionCapabilities<TData = Awaited<ReturnType<typeof companionCapabilities>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof companionCapabilities>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof companionCapabilities>>,
+          TError,
+          Awaited<ReturnType<typeof companionCapabilities>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCompanionCapabilities<TData = Awaited<ReturnType<typeof companionCapabilities>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof companionCapabilities>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get units and known language coverage for the configured speech model
+ */
+
+export function useCompanionCapabilities<TData = Awaited<ReturnType<typeof companionCapabilities>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof companionCapabilities>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCompanionCapabilitiesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
