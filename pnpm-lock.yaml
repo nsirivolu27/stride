@@ -171,6 +171,9 @@ importers:
       '@replit/connectors-sdk':
         specifier: ^0.7.0
         version: 0.7.0
+      '@workspace/activity-core':
+        specifier: workspace:*
+        version: link:../../lib/activity-core
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
@@ -550,6 +553,8 @@ importers:
       zod-validation-error:
         specifier: ^3.4.0
         version: 3.5.4(zod@3.25.76)
+
+  lib/activity-core: {}
 
   lib/api-client-react:
     dependencies:

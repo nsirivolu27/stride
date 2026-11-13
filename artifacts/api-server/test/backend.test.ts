@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { once } from "node:events";
 import { createApp } from "../src/app";
+import {
+  ActivityAnalyzeResponse,
+  CompanionVoiceResponse,
+  CompanionCapabilitiesResponse,
+} from "@workspace/api-zod";
 import { createProviders, type CompanionProviders } from "../src/lib/providers";
 
 const activity = {
@@ -354,5 +359,191 @@ test("the thirteenth request is rate limited, even with a spoofed forwarding hea
       body: JSON.stringify(activity),
     });
     assert.equal(response.status, 429);
+  });
+});
+
+function sampleTrack() {
+  const startedAtMs = 1700000000000;
+  return {
+    startedAtMs,
+    endedAtMs: startedAtMs + 200000,
+    state: "active",
+    units: "km",
+    locale: "en-GB",
+    goal: { kind: "distance", target: 1000 },
+    segments: [
+      {
+        startedAtMs,
+        endedAtMs: startedAtMs + 200000,
+        points: Array.from({ length: 41 }, (_, i) => ({
+          latitude: 0,
+          longitude: (((i * 12.5) / 6371008.8) * 180) / Math.PI,
+          timestampMs: startedAtMs + i * 5000,
+          accuracyMeters: 4,
+        })),
+      },
+    ],
+  };
+}
+
+const analyze = (base: string, track: unknown) =>
+  fetch(`${base}/api/activity/analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(track),
+  });
+
+test("activity analysis works without provider keys and conforms to the generated contract", async () => {
+  const io = transport();
+  await withServer(createProviders({}, io.fetcher), async (base) => {
+    const response = await analyze(base, sampleTrack());
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const result = ActivityAnalyzeResponse.parse(await response.json());
+    assert.equal(result.activeSeconds, 200);
+    assert.ok(Math.abs(result.distanceMeters - 500) < 0.01);
+    assert.equal(result.display.averagePace, "6:40");
+    assert.ok(Math.abs(result.goal!.fraction - 0.5) < 0.001);
+    assert.equal(io.calls.length, 0);
+    assert.ok(!JSON.stringify(result).includes("latitude"));
+  });
+});
+
+test("invalid tracks return actionable JSON errors before provider calls", async () => {
+  const io = transport();
+  await withServer(createProviders({}, io.fetcher), async (base) => {
+    const badCoordinate = sampleTrack();
+    badCoordinate.segments[0].points[0].latitude = 91;
+    const duplicateTimestamp = sampleTrack();
+    duplicateTimestamp.segments[0].points[1].timestampMs =
+      duplicateTimestamp.startedAtMs;
+    const overlapping = sampleTrack();
+    overlapping.segments.push(overlapping.segments[0]);
+    for (const input of [badCoordinate, duplicateTimestamp, overlapping]) {
+      const response = await analyze(base, input);
+      assert.equal(response.status, 400);
+      assert.equal(typeof (await response.json()).error, "string");
+    }
+    assert.equal(
+      (await post(base, { ...activity, activity: duplicateTimestamp })).status,
+      400,
+    );
+    assert.equal(io.calls.length, 0);
+  });
+});
+
+test("GPS quality stays unavailable in the API instead of reporting a measured zero", async () => {
+  await withServer(createProviders({}), async (base) => {
+    const input = sampleTrack();
+    input.segments[0].points = [];
+    const result = ActivityAnalyzeResponse.parse(
+      await (await analyze(base, input)).json(),
+    );
+    assert.equal(result.quality.status, "unavailable");
+    assert.equal(result.display.distance, null);
+    assert.equal(result.currentSpeedMetersPerSecond, null);
+    assert.equal(result.goal, null);
+  });
+});
+
+test("coaching receives calculated metrics, goal progress and locale but no GPS coordinates", async () => {
+  const io = transport();
+  await withServer(createProviders(externalEnv, io.fetcher), async (base) => {
+    const response = await post(base, {
+      ...activity,
+      distanceMeters: 99999,
+      elapsedSeconds: 1,
+      activity: sampleTrack(),
+      locale: "es-MX",
+      units: "mi",
+    });
+    assert.equal(response.status, 200);
+    const result = CompanionVoiceResponse.parse(await response.json());
+    assert.equal(result.metrics!.locale, "es-MX");
+    assert.equal(result.metrics!.units, "mi");
+    assert.ok(Math.abs(result.metrics!.distanceMeters - 500) < 0.01);
+    const text = JSON.parse(io.calls[0].init.body as string).messages[0]
+      .content;
+    assert.match(text, /es-MX/);
+    assert.match(text, /minutes per mile/);
+    assert.match(text, /0\.31 mi/);
+    assert.match(text, /50 percent complete/);
+    assert.match(text, /Never calculate or invent/);
+    assert.ok(!/latitude|longitude|timestampMs|1700000000000|99999/.test(text));
+    const speech = JSON.parse(io.calls[1].init.body as string);
+    assert.equal(speech.language_code, "es");
+  });
+});
+
+test("language availability is discoverable without credits and unsupported languages are rejected before spending", async () => {
+  const io = transport();
+  await withServer(createProviders(externalEnv, io.fetcher), async (base) => {
+    const result = CompanionCapabilitiesResponse.parse(
+      await (await fetch(`${base}/api/companion/capabilities`)).json(),
+    );
+    assert.equal(result.languageCoverageKnown, true);
+    assert.equal(result.languageCodes!.length, 32);
+    assert.ok(result.languageCodes!.includes("hi"));
+    assert.deepEqual(result.units, ["km", "mi"]);
+    const response = await post(base, { ...activity, locale: "te-IN" });
+    assert.equal(response.status, 400);
+    assert.match(
+      (await response.json()).error,
+      /does not support this language/,
+    );
+    assert.equal(io.calls.length, 0);
+  });
+});
+
+test("custom speech models do not claim a guessed language list", async () => {
+  await withServer(
+    createProviders({ ELEVENLABS_TTS_MODEL: "custom-model" }),
+    async (base) => {
+      const result = CompanionCapabilitiesResponse.parse(
+        await (await fetch(`${base}/api/companion/capabilities`)).json(),
+      );
+      assert.equal(result.languageCoverageKnown, false);
+      assert.equal(result.languageCodes, null);
+    },
+  );
+});
+
+test("multilingual v2 omits the unsupported language_code option while keeping the reply locale", async () => {
+  const io = transport();
+  await withServer(
+    createProviders(
+      { ...externalEnv, ELEVENLABS_TTS_MODEL: "eleven_multilingual_v2" },
+      io.fetcher,
+    ),
+    async (base) => {
+      assert.equal(
+        (await post(base, { ...activity, locale: "fr-FR" })).status,
+        200,
+      );
+      assert.match(
+        JSON.parse(io.calls[0].init.body as string).messages[0].content,
+        /fr-FR/,
+      );
+      assert.equal(
+        JSON.parse(io.calls[1].init.body as string).language_code,
+        undefined,
+      );
+    },
+  );
+});
+
+test("an analysis burst is limited independently from voice requests", async () => {
+  const io = transport();
+  await withServer(createProviders(externalEnv, io.fetcher), async (base) => {
+    const input = {
+      startedAtMs: 0,
+      endedAtMs: 0,
+      state: "active",
+      segments: [],
+    };
+    for (let i = 0; i < 60; i++)
+      assert.equal((await analyze(base, input)).status, 200);
+    assert.equal((await analyze(base, input)).status, 429);
+    assert.equal((await post(base)).status, 200);
   });
 });

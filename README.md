@@ -7,11 +7,29 @@ short conversational replies, and device-local activity history.
 
 - **Backend here:** `artifacts/api-server`, server integration helpers, tests, and documentation.
 - **Frontend in Replit:** `artifacts/stride`. Its existing design and files are preserved.
-- **Shared contract:** `lib/api-spec/openapi.yaml`; the current voice request and response are unchanged.
+- **Shared contract:** `lib/api-spec/openapi.yaml`; existing voice requests remain compatible, with optional metrics and language fields.
+- **Offline-capable metrics:** `lib/activity-core`, reusable on the phone without network access.
 
 The original Replit Git history is retained. The repository also contains the
 original mobile app so a checkout remains a complete project. Do not replace
 frontend work in Replit with an older ZIP export.
+
+## Runner metrics and international coaching
+
+`POST /api/activity/analyze` calculates filtered distance, average/recent
+speed and pace, active/paused time, kilometer/mile splits, and distance/time goal
+progress. It needs no provider keys and stores no tracks. GPS quality and stale
+fixes are explicit; unknown measurements are null.
+
+Voice requests accept optional `units`, `locale`, and `activity`. Metrics are
+calculated in code before coaching, with only aggregate facts sent to the text
+model. `GET /api/companion/capabilities` reports known language coverage for the
+configured ElevenLabs model; Flash v2.5 has 32 known language codes. The voice
+and model defaults have not changed, and spoken language quality needs live tests.
+
+See [the runner metrics handoff](docs/runner-metrics-handoff.md) for Replit
+integration, offline use, pause semantics, filter thresholds, and limits.
+The mobile screens have not yet been wired to these new capabilities.
 
 ## Run the backend locally
 
@@ -96,10 +114,11 @@ pnpm run typecheck:backend
 pnpm run build:backend
 ```
 
-The tests exercise real local HTTP requests with mocked provider transports:
-audio and typed conversations, Replit/external credential selection, invalid
-input, provider failures, silence, CORS, size limits, concurrency, and timeouts.
-They need loopback access but no provider keys or external network.
+The 41 tests cover metric calculations and real local HTTP requests with mocked
+provider transports: GPS filtering, pauses, splits, goals, units, localization,
+audio and typed conversations, credential selection, invalid input, provider
+failures, silence, CORS, size limits, concurrency, and timeouts. HTTP tests need
+loopback access but no provider keys or external network.
 
 The original `pnpm run typecheck` and `pnpm run build` cover the entire workspace,
 including the Replit frontend. Full mobile exports require its frontend
@@ -109,11 +128,12 @@ package release-age policy remains enabled.
 
 ## Verification limits
 
-- Local backend verification: 13 tests passed, backend TypeScript/build passed,
-  and the compiled server returned health 200 and unconfigured voice 503.
-- The full-workspace build was attempted with the backend-only install and
-  stopped at missing frontend `@tanstack/react-query` declarations. It has not
-  been claimed as passing; finish frontend checks in Replit.
+- Local backend verification: 20 metric tests and 21 HTTP/provider tests passed,
+  backend TypeScript/build passed, and the compiled server passed health,
+  activity analysis, and language-capability checks without provider calls.
+- Shared-library TypeScript checks passed. The full-workspace build was attempted
+  with the partial install and stopped at missing mockup-sandbox frontend packages
+  (including Radix UI and lucide-react). Finish frontend checks in Replit.
 - Backend tests do not verify real microphone input, playback quality, or outdoor GPS.
 - Live provider calls require your configured credentials and have not been rerun locally.
 - The supplied screenshot shows the home screen, not an end-to-end activity test.

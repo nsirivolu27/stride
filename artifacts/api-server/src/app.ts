@@ -2,6 +2,7 @@ import express, { type Express, type ErrorRequestHandler } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import healthRouter from "./routes/health";
+import { createActivityRouter } from "./routes/activity";
 import { createCompanionRouter } from "./routes/companion";
 import { createProviders, type CompanionProviders } from "./lib/providers";
 import { logger } from "./lib/logger";
@@ -57,6 +58,7 @@ export function createApp(
   app.use(express.urlencoded({ extended: true }));
 
   app.use("/api", healthRouter);
+  app.use("/api/activity", createActivityRouter());
   app.use("/api/companion", createCompanionRouter(providers, timeoutMs));
 
   const errors: ErrorRequestHandler = (err, _req, res, _next) => {

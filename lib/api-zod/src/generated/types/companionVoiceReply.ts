@@ -3,8 +3,9 @@
  * Do not edit manually.
  * Api
  * API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
+import type { ActivityMetrics } from './activityMetrics';
 
 export interface CompanionVoiceReply {
   userTranscript?: string;
@@ -12,4 +13,5 @@ export interface CompanionVoiceReply {
   /** Base64 encoded ElevenLabs speech audio */
   audio: string;
   mimeType: string;
+  metrics?: ActivityMetrics;
 }

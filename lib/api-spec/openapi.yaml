@@ -1,49 +1,131 @@
+# Keep title Api: generated client import paths depend on it.
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
-  version: 0.1.0
+  version: 0.2.0
   description: API specification
 servers:
-  - url: /api
-    description: Base API path
+- url: /api
+  description: Base API path
 tags:
-  - name: health
-    description: Health operations
+- name: health
+- name: activity
+- name: companion
 paths:
   /companion/voice:
     post:
       operationId: companionVoice
-      tags: [companion]
+      tags:
+      - companion
       summary: Talk with the running companion or request a spoken coaching update
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CompanionVoiceRequest"
+              $ref: '#/components/schemas/CompanionVoiceRequest'
       responses:
-        "200":
+        '200':
           description: Spoken reply
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CompanionVoiceReply"
-        "503":
-          description: Voice companion temporarily unavailable
+                $ref: '#/components/schemas/CompanionVoiceReply'
+        '503':
+          description: Companion unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '400':
+          description: Invalid request or unsupported speech locale
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: Payload too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: No words detected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: Too many voice requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /healthz:
     get:
       operationId: healthCheck
-      tags: [health]
+      tags:
+      - health
       summary: Health check
       description: Returns server health status
       responses:
-        "200":
+        '200':
           description: Healthy
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/HealthStatus"
+                $ref: '#/components/schemas/HealthStatus'
+  /activity/analyze:
+    post:
+      operationId: activityAnalyze
+      tags:
+      - activity
+      summary: Calculate runner metrics from active GPS segments without an AI call
+        or data storage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityInput'
+      responses:
+        '200':
+          description: Calculated activity metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityMetrics'
+        '400':
+          description: Invalid track or timing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: Payload too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /companion/capabilities:
+    get:
+      operationId: companionCapabilities
+      tags:
+      - companion
+      summary: Get units and known language coverage for the configured speech model
+      responses:
+        '200':
+          description: Companion capabilities
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanionCapabilities'
 components:
   schemas:
     CompanionVoiceRequest:
@@ -54,15 +136,24 @@ components:
           description: Base64 encoded recording, optional for proactive coaching
         format:
           type: string
-          enum: [wav, mp3, m4a, webm]
+          enum:
+          - wav
+          - mp3
+          - m4a
+          - webm
         prompt:
           type: string
         mode:
           type: string
-          enum: [run, walk]
+          enum:
+          - run
+          - walk
         personality:
           type: string
-          enum: [friend, coach, mindful]
+          enum:
+          - friend
+          - coach
+          - mindful
         elapsedSeconds:
           type: number
         distanceMeters:
@@ -72,17 +163,41 @@ components:
           maxItems: 12
           items:
             type: object
-            required: [role, content]
+            required:
+            - role
+            - content
             properties:
               role:
                 type: string
-                enum: [user, assistant]
+                enum:
+                - user
+                - assistant
               content:
                 type: string
-      required: [mode, personality, elapsedSeconds, distanceMeters]
+        units:
+          $ref: '#/components/schemas/ActivityUnits'
+        locale:
+          type: string
+          maxLength: 35
+          pattern: ^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+          description: BCP 47 language tag, e.g. en-GB, es-MX, or hi-IN. Defaults
+            to en.
+        activity:
+          $ref: '#/components/schemas/ActivityInput'
+          description: Optional track for code-calculated metrics and goal-aware coaching.
+            Coordinates are never sent to the language model. Top-level units/locale
+            take precedence.
+      required:
+      - mode
+      - personality
+      - elapsedSeconds
+      - distanceMeters
     CompanionVoiceReply:
       type: object
-      required: [transcript, audio, mimeType]
+      required:
+      - transcript
+      - audio
+      - mimeType
       properties:
         userTranscript:
           type: string
@@ -93,11 +208,351 @@ components:
           description: Base64 encoded ElevenLabs speech audio
         mimeType:
           type: string
+        metrics:
+          $ref: '#/components/schemas/ActivityMetrics'
     HealthStatus:
       type: object
       properties:
         status:
           type: string
       required:
-        - status
-
+      - status
+    ActivityUnits:
+      type: string
+      enum:
+      - km
+      - mi
+    ActivityState:
+      type: string
+      enum:
+      - active
+      - paused
+      - finished
+    ActivityGoal:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - distance
+          - duration
+        target:
+          type: number
+          minimum: 1
+          maximum: 1000000
+          description: Meters for distance goals, active seconds for duration goals;
+            independent of display units.
+      required:
+      - kind
+      - target
+    TrackPoint:
+      type: object
+      properties:
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        timestampMs:
+          type: integer
+          minimum: 0
+          maximum: 8640000000000000
+          description: Unix time in milliseconds, not local wall-clock time.
+        accuracyMeters:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          description: Reported horizontal accuracy in meters. Missing or null accuracy
+            is treated as unreliable.
+      required:
+      - latitude
+      - longitude
+      - timestampMs
+    ActiveSegment:
+      type: object
+      properties:
+        startedAtMs:
+          type: integer
+          minimum: 0
+          maximum: 8640000000000000
+          description: Unix time in milliseconds, not local wall-clock time.
+        endedAtMs:
+          type: integer
+          minimum: 0
+          maximum: 8640000000000000
+          description: Unix time in milliseconds, not local wall-clock time.
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackPoint'
+          maxItems: 20000
+      required:
+      - startedAtMs
+      - endedAtMs
+      - points
+    ActivityInput:
+      type: object
+      properties:
+        startedAtMs:
+          type: integer
+          minimum: 0
+          maximum: 8640000000000000
+          description: Unix time in milliseconds, not local wall-clock time.
+        endedAtMs:
+          type: integer
+          minimum: 0
+          maximum: 8640000000000000
+          description: Unix time in milliseconds, not local wall-clock time.
+        state:
+          $ref: '#/components/schemas/ActivityState'
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActiveSegment'
+          maxItems: 256
+          description: Ordered non-overlapping active intervals. Start a new interval
+            after every manual resume. At most 20000 fixes in total.
+        units:
+          $ref: '#/components/schemas/ActivityUnits'
+        locale:
+          type: string
+          maxLength: 35
+          pattern: ^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+          description: BCP 47 language tag, e.g. en-GB, es-MX, or hi-IN. Defaults
+            to en.
+        goal:
+          $ref: '#/components/schemas/ActivityGoal'
+      required:
+      - startedAtMs
+      - endedAtMs
+      - state
+      - segments
+    ActivitySplit:
+      type: object
+      properties:
+        index:
+          type: integer
+          minimum: 1
+        complete:
+          type: boolean
+        distanceMeters:
+          type: number
+        activeSeconds:
+          type: number
+        paceSecondsPerKm:
+          type:
+          - number
+          - 'null'
+      required:
+      - index
+      - complete
+      - distanceMeters
+      - activeSeconds
+      - paceSecondsPerKm
+    ActivityQuality:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - good
+          - limited
+          - unavailable
+        coverageRatio:
+          type: number
+          minimum: 0
+          maximum: 1
+        rejectedPoints:
+          type: integer
+        gapCount:
+          type: integer
+        warnings:
+          type: array
+          items:
+            type: string
+            enum:
+            - no_gps
+            - poor_accuracy
+            - implausible_jump
+            - gps_gap
+            - partial_coverage
+            - stale_gps
+      required:
+      - status
+      - coverageRatio
+      - rejectedPoints
+      - gapCount
+      - warnings
+    GoalProgress:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - distance
+          - duration
+        target:
+          type: number
+        completed:
+          type: number
+        remaining:
+          type: number
+        fraction:
+          type: number
+          minimum: 0
+          maximum: 1
+        achieved:
+          type: boolean
+        estimatedRemainingSeconds:
+          type:
+          - number
+          - 'null'
+      required:
+      - kind
+      - target
+      - completed
+      - remaining
+      - fraction
+      - achieved
+      - estimatedRemainingSeconds
+    ActivityDisplay:
+      type: object
+      properties:
+        distance:
+          type:
+          - string
+          - 'null'
+        activeTime:
+          type: string
+        averagePace:
+          type:
+          - string
+          - 'null'
+        currentPace:
+          type:
+          - string
+          - 'null'
+        averageSpeed:
+          type:
+          - string
+          - 'null'
+        currentSpeed:
+          type:
+          - string
+          - 'null'
+        distanceUnit:
+          $ref: '#/components/schemas/ActivityUnits'
+        paceUnit:
+          type: string
+          enum:
+          - min/km
+          - min/mi
+        speedUnit:
+          type: string
+          enum:
+          - km/h
+          - mph
+      required:
+      - distance
+      - activeTime
+      - averagePace
+      - currentPace
+      - averageSpeed
+      - currentSpeed
+      - distanceUnit
+      - paceUnit
+      - speedUnit
+    ActivityMetrics:
+      type: object
+      properties:
+        state:
+          $ref: '#/components/schemas/ActivityState'
+        units:
+          $ref: '#/components/schemas/ActivityUnits'
+        locale:
+          type: string
+        distanceMeters:
+          type: number
+        elapsedSeconds:
+          type: number
+        activeSeconds:
+          type: number
+        pausedSeconds:
+          type: number
+        averageSpeedMetersPerSecond:
+          type:
+          - number
+          - 'null'
+        averagePaceSecondsPerKm:
+          type:
+          - number
+          - 'null'
+        currentSpeedMetersPerSecond:
+          type:
+          - number
+          - 'null'
+        currentPaceSecondsPerKm:
+          type:
+          - number
+          - 'null'
+        quality:
+          $ref: '#/components/schemas/ActivityQuality'
+        splits:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivitySplit'
+        goal:
+          anyOf:
+          - $ref: '#/components/schemas/GoalProgress'
+          - type: 'null'
+        display:
+          $ref: '#/components/schemas/ActivityDisplay'
+      required:
+      - state
+      - units
+      - locale
+      - distanceMeters
+      - elapsedSeconds
+      - activeSeconds
+      - pausedSeconds
+      - averageSpeedMetersPerSecond
+      - averagePaceSecondsPerKm
+      - currentSpeedMetersPerSecond
+      - currentPaceSecondsPerKm
+      - quality
+      - splits
+      - goal
+      - display
+    CompanionCapabilities:
+      type: object
+      properties:
+        speechModel:
+          type: string
+        languageCodes:
+          anyOf:
+          - type: array
+            items:
+              type: string
+          - type: 'null'
+        languageCoverageKnown:
+          type: boolean
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityUnits'
+      required:
+      - speechModel
+      - languageCodes
+      - languageCoverageKnown
+      - units
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+      - error

@@ -3,9 +3,25 @@
  * Do not edit manually.
  * Api
  * API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 
+export * from './activeSegment';
+export * from './activityDisplay';
+export * from './activityDisplayPaceUnit';
+export * from './activityDisplaySpeedUnit';
+export * from './activityGoal';
+export * from './activityGoalKind';
+export * from './activityInput';
+export * from './activityMetrics';
+export * from './activityQuality';
+export * from './activityQualityStatus';
+export * from './activityQualityWarningsItem';
+export * from './activitySplit';
+export * from './activityState';
+export * from './activityUnits';
+export * from './apiError';
+export * from './companionCapabilities';
 export * from './companionVoiceReply';
 export * from './companionVoiceRequest';
 export * from './companionVoiceRequestFormat';
@@ -13,4 +29,7 @@ export * from './companionVoiceRequestHistoryItem';
 export * from './companionVoiceRequestHistoryItemRole';
 export * from './companionVoiceRequestMode';
 export * from './companionVoiceRequestPersonality';
+export * from './goalProgress';
+export * from './goalProgressKind';
 export * from './healthStatus';
+export * from './trackPoint';

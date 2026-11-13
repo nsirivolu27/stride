@@ -3,8 +3,10 @@
  * Do not edit manually.
  * Api
  * API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
+import type { ActivityInput } from './activityInput';
+import type { ActivityUnits } from './activityUnits';
 import type { CompanionVoiceRequestFormat } from './companionVoiceRequestFormat';
 import type { CompanionVoiceRequestHistoryItem } from './companionVoiceRequestHistoryItem';
 import type { CompanionVoiceRequestMode } from './companionVoiceRequestMode';
@@ -21,4 +23,13 @@ export interface CompanionVoiceRequest {
   distanceMeters: number;
   /** @maxItems 12 */
   history?: CompanionVoiceRequestHistoryItem[];
+  units?: ActivityUnits;
+  /**
+     * BCP 47 language tag, e.g. en-GB, es-MX, or hi-IN. Defaults to en.
+     * @maxLength 35
+     * @pattern ^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+     */
+  locale?: string;
+  /** Optional track for code-calculated metrics and goal-aware coaching. Coordinates are never sent to the language model. Top-level units/locale take precedence. */
+  activity?: ActivityInput;
 }
